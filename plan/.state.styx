@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-08-18T02:48:53.406369408Z
+last_sync_at 2026-09-03T16:55:21.849163098Z
 
 rule_versions (
     {id abi.binding-dispatch, version 0}
@@ -12,6 +12,7 @@ rule_versions (
     {id abi.history-callback-encoding, version 0}
     {id abi.internal-completion-dispatch, version 0}
     {id abi.logical-key-bindings, version 0}
+    {id abi.musl-drop-in, version 0}
     {id abi.opaque-owner, version 0}
     {id abi.rust-internals, version 0}
     {id abi.signal-lifecycle, version 0}
@@ -40,14 +41,17 @@ rule_versions (
     {id histedit.el-resize-fn, version 1}
     {id histedit.el-set-fn, version 1}
     {id platform.darwin-termios, version 0}
+    {id platform.linux-aarch64-layouts, version 0}
     {id platform.per-os-layouts, version 0}
     {id platform.typed-boundary, version 0}
     {id platform.windows-console, version 0}
     {id platform.windows-input, version 0}
     {id terminal.compiled-capability-state, version 0}
     {id terminal.typed-api, version 0}
+    {id workspace.aarch64-cross-check, version 0}
     {id workspace.darwin-cross-check, version 0}
     {id workspace.lint-policy, version 1}
+    {id workspace.musl-cross-check, version 0}
     {id workspace.no-legacy-allows, version 0}
     {id workspace.self-contained, version 0}
     {id workspace.semantic-naming, version 0}
@@ -56,6 +60,7 @@ rule_versions (
 )
 
 derived_priorities (
+    {id aarch64-support, priority 3, derived_at 2026-09-03T16:55:21.849163098Z}
     {id abi-callback-types, priority 0, derived_at 2026-08-05T08:37:17.415060629Z}
     {id abi-errno, priority 0, derived_at 2026-08-05T08:37:17.415060629Z}
     {id abi-file-surface, priority 0, derived_at 2026-08-05T14:55:02.217492383Z}
@@ -120,6 +125,9 @@ derived_priorities (
     {id modes-markup, priority 0, derived_at 2026-08-05T08:37:17.415060629Z}
     {id modes-tests, priority 2, derived_at 2026-08-05T08:37:17.415060629Z}
     {id modes-translate, priority 1, derived_at 2026-08-05T08:37:17.415060629Z}
+    {id musl-acceptance, priority 2, derived_at 2026-09-03T16:55:21.849163098Z}
+    {id musl-cross-check, priority 1, derived_at 2026-09-03T16:55:21.849163098Z}
+    {id musl-platform, priority 0, derived_at 2026-09-03T16:55:21.849163098Z}
     {id nshterm-env-guard, priority 1, derived_at 2026-08-05T14:55:02.217492383Z}
     {id nshterm-extract, priority 0, derived_at 2026-08-05T14:55:02.217492383Z}
     {id nshterm-padding, priority 1, derived_at 2026-08-05T14:55:02.217492383Z}
@@ -130,6 +138,7 @@ derived_priorities (
     {id platform-plat-tests, priority 2, derived_at 2026-08-08T15:15:12.887095396Z}
     {id platform-tests, priority 2, derived_at 2026-08-05T08:37:17.415060629Z}
     {id publish-editor-crates, priority 3, derived_at 2026-08-18T02:48:53.406369408Z}
+    {id publish-editor-crates-0-1-1, priority 3, derived_at 2026-09-03T16:55:21.849163098Z}
     {id quality-caller-fd-flags, priority 3, derived_at 2026-08-11T11:19:15.69752306Z}
     {id quality-completion-match-ownership, priority 2, derived_at 2026-08-11T11:19:15.69752306Z}
     {id quality-delete-range, priority 0, derived_at 2026-08-10T13:28:45.297586201Z}
@@ -320,6 +329,16 @@ assertions (
 )
 
 impl_evidence (
+    {id aarch64-support, covered_rules (
+        platform.linux-aarch64-layouts
+        workspace.aarch64-cross-check
+    ), covered_claims (
+        {impl_name native-impl, rule platform.linux-aarch64-layouts}
+        {impl_name native-impl, rule workspace.aarch64-cross-check}
+    ), rule_versions_seen (
+        {id platform.linux-aarch64-layouts, version 0}
+        {id workspace.aarch64-cross-check, version 0}
+    )}
     {id greenfield-abi-adapter, covered_rules (
         abi.opaque-owner
         abi.surface-stability
@@ -327,10 +346,6 @@ impl_evidence (
         {impl_name native-impl, rule abi.opaque-owner}
         {impl_name native-impl, rule abi.surface-stability}
     ), rule_versions_seen (
-        {id abi.caller-fd-flags, version 0}
-        {id abi.history-callback-encoding, version 0}
-        {id abi.internal-completion-dispatch, version 0}
-        {id abi.logical-key-bindings, version 0}
         {id abi.opaque-owner, version 0}
         {id abi.surface-stability, version 0}
     )}
@@ -347,10 +362,6 @@ impl_evidence (
         {impl_name native-impl, rule abi.bindings}
     ), rule_versions_seen (
         {id abi.bindings, version 0}
-        {id abi.caller-fd-flags, version 0}
-        {id abi.history-callback-encoding, version 0}
-        {id abi.internal-completion-dispatch, version 0}
-        {id abi.logical-key-bindings, version 0}
     )}
     {id greenfield-binding-dispatch, covered_rules (
         abi.binding-dispatch
@@ -378,7 +389,6 @@ impl_evidence (
     ), covered_claims (
         {impl_name native-impl, rule core.typed-domain}
     ), rule_versions_seen (
-        {id core.text-screen-model, version 1}
         {id core.typed-domain, version 1}
     )}
     {id greenfield-editor-shell, covered_rules (
@@ -423,7 +433,6 @@ impl_evidence (
         {impl_name native-impl, rule core.unsafe-free}
     ), rule_versions_seen (
         {id core.unsafe-free, version 0}
-        {id workspace.lint-policy, version 1}
     )}
     {id greenfield-public-firewall, covered_rules (
         core.public-surface
@@ -437,7 +446,6 @@ impl_evidence (
     ), covered_claims (
         {impl_name native-impl, rule core.no-compat-internals}
     ), rule_versions_seen (
-        {id abi.opaque-owner, version 0}
         {id core.no-compat-internals, version 0}
     )}
     {id greenfield-rust-consumer, covered_rules (
@@ -533,11 +541,15 @@ impl_evidence (
         abi.musl-drop-in
     ), covered_claims (
         {impl_name native-impl, rule abi.musl-drop-in}
+    ), rule_versions_seen (
+        {id abi.musl-drop-in, version 0}
     )}
     {id musl-cross-check, covered_rules (
         workspace.musl-cross-check
     ), covered_claims (
         {impl_name native-impl, rule workspace.musl-cross-check}
+    ), rule_versions_seen (
+        {id workspace.musl-cross-check, version 0}
     )}
     {id musl-platform, covered_rules (
         platform.linux-libc-matrix
@@ -550,9 +562,6 @@ impl_evidence (
         {impl_name native-impl, rule abi.caller-fd-flags}
     ), rule_versions_seen (
         {id abi.caller-fd-flags, version 0}
-        {id abi.history-callback-encoding, version 0}
-        {id abi.internal-completion-dispatch, version 0}
-        {id abi.logical-key-bindings, version 0}
     )}
     {id quality-delete-range, covered_rules (
         chared.el-deletestr1-fn
@@ -568,10 +577,7 @@ impl_evidence (
     ), covered_claims (
         {impl_name native-impl, rule abi.history-callback-encoding}
     ), rule_versions_seen (
-        {id abi.caller-fd-flags, version 0}
         {id abi.history-callback-encoding, version 0}
-        {id abi.internal-completion-dispatch, version 0}
-        {id abi.logical-key-bindings, version 0}
     )}
     {id quality-history-regex-fallback, covered_rules (
         abi.history-effects
@@ -594,19 +600,13 @@ impl_evidence (
     ), covered_claims (
         {impl_name native-impl, rule abi.internal-completion-dispatch}
     ), rule_versions_seen (
-        {id abi.caller-fd-flags, version 0}
-        {id abi.history-callback-encoding, version 0}
         {id abi.internal-completion-dispatch, version 0}
-        {id abi.logical-key-bindings, version 0}
     )}
     {id quality-logical-key-bindings, covered_rules (
         abi.logical-key-bindings
     ), covered_claims (
         {impl_name native-impl, rule abi.logical-key-bindings}
     ), rule_versions_seen (
-        {id abi.caller-fd-flags, version 0}
-        {id abi.history-callback-encoding, version 0}
-        {id abi.internal-completion-dispatch, version 0}
         {id abi.logical-key-bindings, version 0}
     )}
     {id quality-renderer-inline-region, covered_rules (
@@ -740,12 +740,5 @@ impl_evidence (
         {impl_name native-impl, rule platform.windows-console}
     ), rule_versions_seen (
         {id platform.windows-console, version 0}
-    )}
-    {id aarch64-support, covered_rules (
-        platform.linux-aarch64-layouts
-        workspace.aarch64-cross-check
-    ), covered_claims (
-        {impl_name native-impl, rule platform.linux-aarch64-layouts}
-        {impl_name native-impl, rule workspace.aarch64-cross-check}
     )}
 )
