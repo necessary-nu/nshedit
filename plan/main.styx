@@ -4595,4 +4595,34 @@ children (
             }
         )
     }
+
+    {
+        id publish-editor-crates-0-1-2
+        title "Publish nshedit, nshedit-plat, and nshterm at 0.1.2"
+        kind @build
+        deps (publish-editor-crates-0-1-1 aarch64-support)
+        log (
+            {
+                at 2026-09-03T16:57:02.970235843Z
+                author "brendan@necessary.nu"
+                kind @note
+                text "WHY THIS EXISTS. The operator's AArch64 build fails against the PUBLISHED nshedit-plat 0.1.1, not against this checkout. 6fa9184 widens the gate here and cannot reach them; a registry release can. Nothing in this node was performed — it is the worked-out recipe, filed rather than lost.\n\nWHAT THE RELEASE CARRIES over 0.1.1: aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl as the third and fourth supported Linux targets. No published API changed, so this is a patch bump, exactly as 0.1.1 was over 0.1.0.\n\nPREPARE, mirroring 7c400cb: workspace.package.version 0.1.1 -> 0.1.2 in Cargo.toml; the three registry versions on the path dependencies in [workspace.dependencies] (nshedit, nshedit-plat, nshterm) 0.1.1 -> 0.1.2; crates/nshterm/Cargo.toml's own package version, which does not inherit; then cargo update to move Cargo.lock. nshedit-abi keeps publish = false — no rlib for a registry consumer, its lib is named nshedit and would collide, and it needs Rust 1.99. Verify with nplan check on nightly plus ci/musl-cross-check.sh and ci/aarch64-cross-check.sh, the latter being new since 0.1.1.\n\nPUBLISH in dependency order from a clean provenance commit, waiting for each version's registry availability before the next: nshedit-plat, then nshterm, then nshedit. That is the order 0.1.1 used and the order the dependency graph forces.\n\nTHE DOWNSTREAM REPIN IS A LOCKFILE UPDATE, NOT A MANIFEST EDIT. dash pins nshedit-plat in crates/nsh-platform/Cargo.toml and nshedit plus nshterm in crates/nsh/Cargo.toml, all as version = \"0.1.1\", which Cargo reads as ^0.1.1 — that is >=0.1.1, <0.2.0, so 0.1.2 already satisfies every one of them. dash's Cargo.lock currently pins 0.1.1 from the registry for all three (checksums 4457e41e… for nshedit-plat, 755c2816… for nshterm, f2fe5a36… for nshedit). So the whole downstream change is:\n\n    cargo update -p nshedit-plat -p nshterm -p nshedit\n\nfollowed by a cargo check for the AArch64 target that was failing. Only if someone wants the manifests to state the new floor does a Cargo.toml edit enter it, and that is a preference rather than a requirement."
+            }
+        )
+    }
+
+    {
+        id aarch64-acceptance-observed
+        title "Observe the first green arm64 acceptance run"
+        kind @ci
+        deps (aarch64-support)
+        log (
+            {
+                at 2026-09-03T16:57:20.776863118Z
+                author "brendan@necessary.nu"
+                kind @note
+                text "The AArch64 acceptance is written but has never run. .github/workflows/linux.yml now carries ubuntu-24.04-arm as a matrix entry on both linux-native and musl-native, so cargo test --workspace and conformance/run.sh execute on the architecture that ships the artifact. Until a run is observed, what is proven for AArch64 is: every crate and test target compiles for both targets with the layout assertions evaluated (ci/aarch64-cross-check.sh, green here), and 35 of nshedit-plat's 36 tests pass under an arm64 root against AArch64 musl's own headers.\n\nTwo things a first run will test that nothing here could. First, whether the arm64 runner's environment satisfies the header-derived checks: nshedit-plat asks for /usr/include/aarch64-linux-gnu, which was verified present with every header those tests read in an arm64 Debian container, but not on a GitHub image. Second, whether conformance/run.sh's C stages — readelf, cc, the installer, pkg-config, the linked C consumer — behave on arm64; nothing in them is architecture-specific by inspection, and inspection is not a run.\n\nIf the arm64 leg turns out not to be free or available for this repository, the honest fallback is NOT qemu — see [dec:libedit:linux-aarch64-target]'s fourth rejected alternative, which measured qemu-user dropping SIGRTMAX out of a thread signal mask on x86-64 as well as AArch64. It is to say in README.md that AArch64 is compile-and-assert-proven and not acceptance-gated, which is the wording [dec:libedit:platform-targets] used for Darwin before macOS CI existed."
+            }
+        )
+    }
 )
