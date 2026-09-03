@@ -15,12 +15,15 @@
 //!
 //! rustix covers terminal attributes, window size, pending input, and process
 //! credentials.
-//! On both supported x86-64 Linux targets — `x86_64-unknown-linux-gnu` and
-//! `x86_64-unknown-linux-musl` — it selects its `linux_raw` backend and
-//! issues those syscalls directly, so which C library the target links does
-//! not change the instruction that reaches the kernel. On macOS it uses
-//! rustix's libc backend, which is the supported Darwin route for the same
-//! typed operations.
+//! On all four supported Linux targets — `x86_64-unknown-linux-gnu`,
+//! `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu` and
+//! `aarch64-unknown-linux-musl` — it selects its `linux_raw` backend and
+//! issues those syscalls directly, so neither the C library the target links
+//! nor the architecture it runs on changes the instruction that reaches the
+//! kernel: rustix ships syscall assembly for x86-64 and AArch64 alike and
+//! falls back to its libc backend only for the architectures it has none for.
+//! On macOS it uses rustix's libc backend, which is the supported Darwin
+//! route for the same typed operations.
 //!
 //! It does not cover signals, and not by omission: rustix's
 //! `not_implemented.rs` lists `sigaction`, `sigprocmask` and `sigwait` as
@@ -42,30 +45,70 @@
 //!
 //! # Scope of the numbers
 //!
-//! x86-64 Linux and macOS/Darwin each select their own transcribed termios,
-//! signal, and passwd representations. Windows has none of those POSIX
+//! Linux and macOS/Darwin each select their own transcribed termios, signal,
+//! and passwd representations. Windows has none of those POSIX
 //! representations. There is no catch-all arm that lets one platform inherit
 //! another platform's constants.
 //!
-//! The two supported Linux targets differ in C library, not in record
-//! layout: glibc and musl are both spelling the same x86-64 Linux kernel and
-//! psABI records, and every layout this crate transcribes is asserted
-//! separately under each `target_env`, against that library's own headers.
-//! `plan/decisions/linux-musl-target.md` records the measurement.
+//! The four supported Linux targets differ in architecture and C library, not
+//! in record layout: glibc and musl on x86-64 and on AArch64 all spell the
+//! same Linux kernel and psABI records, and every layout this crate
+//! transcribes is asserted separately under each `(target_arch, target_env)`
+//! pair, against that library's own headers.
+//! `plan/decisions/linux-musl-target.md` and
+//! `plan/decisions/linux-aarch64-target.md` record the measurements.
+//!
+//! The one number that does move between the two architectures is the
+//! signedness of C `char`: signed on x86-64, unsigned on AArch64, which is
+//! the psABI's choice and not Linux's. `core::ffi::c_char` follows the target,
+//! so the C string pointers this crate hands to `getpwnam_r` and reads back
+//! are correctly typed on both; nothing here reads a `c_char` as a number.
 
-// [spec:nshedit:req:platform.linux-libc-matrix]
+/// The supported Linux matrix, spelled one triple per arm.
+///
+/// `target_endian` appears only on the AArch64 arms because
+/// `aarch64_be-unknown-linux-gnu` and `aarch64_be-unknown-linux-musl` are real
+/// Rust targets that answer `target_arch = "aarch64"`; x86-64 has no
+/// big-endian variant to exclude. `target_pointer_width` excludes the ILP32
+/// AArch64 and x32 ABIs, and naming `target_env` excludes `ohos`.
+// [spec:nshedit:req:platform.linux-libc-matrix+1]
 #[cfg(all(
     any(target_os = "linux", target_os = "android"),
-    not(all(
-        target_os = "linux",
-        target_arch = "x86_64",
-        target_vendor = "unknown",
-        any(target_env = "gnu", target_env = "musl"),
-        target_pointer_width = "64",
+    not(any(
+        all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_vendor = "unknown",
+            target_env = "gnu",
+            target_pointer_width = "64",
+        ),
+        all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_vendor = "unknown",
+            target_env = "musl",
+            target_pointer_width = "64",
+        ),
+        all(
+            target_os = "linux",
+            target_arch = "aarch64",
+            target_vendor = "unknown",
+            target_env = "gnu",
+            target_endian = "little",
+            target_pointer_width = "64",
+        ),
+        all(
+            target_os = "linux",
+            target_arch = "aarch64",
+            target_vendor = "unknown",
+            target_env = "musl",
+            target_endian = "little",
+            target_pointer_width = "64",
+        ),
     )),
 ))]
 compile_error!(
-    "nshedit supports Linux only on x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl; other Linux ABIs and Android are unsupported"
+    "nshedit supports Linux only on x86_64-unknown-linux-gnu, x86_64-unknown-linux-musl, aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl; other Linux ABIs and Android are unsupported"
 );
 
 // [spec:nshedit:req:platform.typed-boundary]
@@ -186,10 +229,14 @@ pub(crate) mod cheader {
     /// that do not split it — Alpine among them — keep both `bits/` and the
     /// kernel's `asm-generic/`.
     ///
-    /// The root is chosen by `target_env` rather than by the running host, so
-    /// a musl test binary executed on a glibc development machine still reads
-    /// musl's headers and cannot be answered by the other library's numbers.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    /// The root is chosen by the target's architecture and `target_env`
+    /// rather than by the running host, so a musl test binary executed on a
+    /// glibc development machine still reads musl's headers, and an AArch64
+    /// binary run under an x86-64 root asks for a directory that host does
+    /// not have and fails loudly rather than being answered by x86-64's
+    /// numbers.
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
+    // [spec:nshedit:req:platform.linux-aarch64-layouts/test]
     fn find(relative: &str) -> PathBuf {
         let arch = std::env::consts::ARCH;
         let env = if cfg!(target_env = "musl") {

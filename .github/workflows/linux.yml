@@ -8,8 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  # Every supported Linux target gets its acceptance on the architecture that
+  # ships it: an AArch64 layout assertion or header check proves nothing when
+  # x86-64 evaluated it. GitHub's arm64 runners are free on public
+  # repositories, so this is one matrix entry rather than a reason to accept
+  # a weaker standard for AArch64.
   linux-native:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
@@ -21,14 +32,29 @@ jobs:
       - run: cargo build --workspace
       - run: cargo test --workspace
       - run: ./conformance/run.sh
-      # The second supported Linux ABI. Its layout assertions and header
-      # checks only happen when musl is the target, and crt-static makes the
-      # test binaries this builds static ones this runner executes directly.
+
+  # Cross-target non-regression, from the x86-64 host only. The musl leg is a
+  # real execution — crt-static makes static x86-64 binaries this runner runs
+  # — while the AArch64 leg compiles and asserts and says so; its suite runs
+  # in the matrix above.
+  linux-cross-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
       - run: rustup target add x86_64-unknown-linux-musl
       - run: ./ci/musl-cross-check.sh
+      - run: rustup target add aarch64-unknown-linux-gnu aarch64-unknown-linux-musl
+      - run: ./ci/aarch64-cross-check.sh
 
   musl-native:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     container:
       image: rustlang/rust:nightly-alpine
     steps:

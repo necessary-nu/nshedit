@@ -16,21 +16,33 @@ implementation in the repository.
 | --- | --- | --- |
 | Linux (`x86_64-unknown-linux-gnu`) | Supported and conformance-gated | ELF shared/static library, generated headers, `libedit` compatibility names, and end-to-end loader tests |
 | Linux (`x86_64-unknown-linux-musl`) | Supported and cross-check-gated | The same ELF product, built with `crt-static` off and gated on a musl host |
+| Linux (`aarch64-unknown-linux-gnu`) | Supported and conformance-gated | The same ELF product, gated on an arm64 runner |
+| Linux (`aarch64-unknown-linux-musl`) | Supported and cross-check-gated | The same ELF product, built with `crt-static` off and gated on an arm64 musl host |
 | macOS (`x86_64` and Apple silicon) | Supported and native-acceptance-gated | Mach-O shared/static library, generated headers, `libedit` compatibility names, and native install, link, and runtime tests |
 | Windows | Supported and native-acceptance-gated | Not provided; the libedit C ABI remains POSIX-only |
 
 The Linux rows are an exact target contract, not an `any Linux` promise.
-Other architectures, x32, and Android are unsupported and rejected at compile
-time; adding one requires its own platform layouts and acceptance evidence.
+Other architectures, byte orders, x32, and Android are unsupported and
+rejected at compile time — big-endian AArch64 and the AArch64 ILP32 ABI
+included — and adding one requires its own platform layouts and acceptance
+evidence.
 
-The two Linux rows are both x86-64 and differ only in C library. Every record
-layout the platform crate transcribes is asserted separately under each, and
-the checks that read expected values out of C headers read the headers of the
-library the *target* links. musl needs one build setting the glibc target does
-not: `crt-static` is on by default there, and rustc emits no `cdylib` at all
-while it is, so the C compatibility product is built with
+The four Linux rows are two architectures times two C libraries. Every record
+layout the platform crate transcribes is asserted separately under each
+architecture-and-library pair, and the checks that read expected values out of
+C headers read the headers of the architecture and library the *target* names.
+The measured numbers agree across all four; spelling the assertion four times
+is what keeps that a measurement the compiler retakes rather than an
+assumption. The one thing that does differ is the psABI's: C `char` is
+unsigned on AArch64 and signed on x86-64, and `wchar_t` with it.
+
+musl needs one build setting the glibc targets do not: `crt-static` is on by
+default there, and rustc emits no `cdylib` at all while it is, so the C
+compatibility product is built with
 `RUSTFLAGS='-C target-feature=-crt-static'`. See
-[`plan/decisions/linux-musl-target.md`](plan/decisions/linux-musl-target.md).
+[`plan/decisions/linux-musl-target.md`](plan/decisions/linux-musl-target.md)
+and
+[`plan/decisions/linux-aarch64-target.md`](plan/decisions/linux-aarch64-target.md).
 
 The exported Readline functions are **libedit's Readline compatibility
 surface**, not a complete implementation of GNU Readline. In particular,
@@ -200,6 +212,20 @@ depends on musl and on no glibc name, and runs the same conformance stages:
 ```sh
 ./ci/musl-acceptance.sh
 ```
+
+The AArch64 pair is compiled and asserted from the x86-64 development host,
+for both C libraries:
+
+```sh
+rustup run nightly ./ci/aarch64-cross-check.sh
+```
+
+That one compiles and does not run: an AArch64 binary does not execute on an
+x86-64 host, and the checks that read expected values out of AArch64 headers
+would find none there. Its suite runs on the arm64 half of the Linux
+acceptance matrix, natively rather than under emulation — `qemu-user` filters
+`SIGRTMAX` out of a thread's signal mask, which fails a signal test on any
+architecture, so it is evidence about the emulator rather than the target.
 
 From a Linux development host, compile every workspace crate and test target
 for both supported Darwin architectures with:

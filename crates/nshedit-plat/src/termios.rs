@@ -362,7 +362,7 @@ mod tests {
     ///
     /// An off-by-one in this table announces nothing; it silently rebinds the
     /// user's erase or interrupt character to whatever sits next to it.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn the_v_subscripts_are_the_ones_the_header_defines() {
@@ -437,7 +437,7 @@ mod tests {
     /// These are addressed by name from the `sem` rules and are not POSIX's to
     /// fix, so every one of them is a number somebody typed in. A wrong bit
     /// here is a mode that quietly never takes effect.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn the_flag_words_are_the_ones_the_headers_define() {

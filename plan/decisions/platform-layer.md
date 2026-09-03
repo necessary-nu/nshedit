@@ -99,7 +99,7 @@ consequences {
         "Public safe operations take BorrowedFd or typed platform values and return io::Result or a descriptive typed error. They never fabricate a 'static descriptor lifetime or flatten syscall failure into bool or Option."
         "The core receives safe typed results and never exposes termios, sigaction, passwd, ioctl, or raw ownership mechanics in its public API."
         "There are no public process-global override hooks. Scoped disposition ownership follows [dec:libedit:signal-lifecycle], while editor-level customization suspends through [dec:libedit:effect-driven-hooks]."
-        "The Linux system ABI is exactly x86_64-unknown-linux-gnu. nshedit-plat rejects other Linux triples before they can inherit its x86-64 glibc transcriptions; macOS and Windows use their separately decided platform boundaries."
+        "The Linux system ABI is exactly x86_64-unknown-linux-gnu. nshedit-plat rejects other Linux triples before they can inherit its x86-64 glibc transcriptions; macOS and Windows use their separately decided platform boundaries. Correction, 2026-09-03: the Linux ABI is now an enumerated set of four — x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl since [dec:libedit:linux-musl-target], aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl since [dec:libedit:linux-aarch64-target]. This sentence should have been corrected when musl landed and was not. What it protects is unchanged: nshedit-plat still rejects every triple outside that set before it can inherit another one's transcriptions."
     )
     deferred (
         "Another Linux triple requires its own verified constants, layouts, libc accessors, build artifacts, and conformance matrix."
@@ -142,6 +142,16 @@ The platform boundary is selected by a proved target ABI, not by an
 operating-system family name. On Linux that proof currently exists only for
 `x86_64-unknown-linux-gnu`; other Linux triples fail the build instead of
 receiving records transcribed from x86-64 glibc.
+
+**Correction (2026-09-03).** The proof now exists for four triples:
+`x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
+`aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`, each with its own
+layout assertions and its own header-derived checks. The paragraph above went
+stale when [dec:libedit:linux-musl-target] landed and was not corrected then;
+[dec:libedit:linux-aarch64-target] records the AArch64 measurements. The
+principle it states — a proved target ABI rather than an operating-system
+family name — is what produced four enumerated triples rather than one
+`target_os = "linux"` arm, and is unchanged.
 
 The platform crate provides typed operations and defaults, not a C-shaped
 public syscall facade or process-global injection points. Platform layouts,

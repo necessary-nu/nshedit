@@ -17,6 +17,9 @@ pub(crate) trait BoundaryChar: Copy + PartialEq {
     fn from_unit(unit: TextUnit) -> Self;
 }
 
+/// `c_char` is `i8` on x86-64 and `u8` on AArch64, so every conversion here
+/// goes through `u8` rather than reading the value as a number.
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
 impl BoundaryChar for c_char {
     const NUL: Self = 0;
 

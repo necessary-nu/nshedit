@@ -69,15 +69,19 @@ pub const H_NSAVE_FP: c_int = 27;
 /// C: `wchar_t`.
 ///
 /// The core spells the wide character `u32` and cbindgen renders that
-/// `uint32_t`, which is a **different C type**: `wchar_t` is `int` on Linux
-/// and signed on every other target this library builds for, so
-/// `uint32_t *` and `wchar_t *` are incompatible pointer types and a
-/// consumer passing one where the other is declared gets a diagnostic. The
-/// header must say `wchar_t`.
+/// `uint32_t`, which is a **different C type**: `uint32_t *` and `wchar_t *`
+/// are incompatible pointer types wherever the two disagree in signedness,
+/// and a consumer passing one where the other is declared gets a diagnostic.
+/// The header must say `wchar_t`.
 ///
-/// `u32` is the right Rust representation and stays; this alias only gives
-/// the generator a name to print. The generator excludes it from the output,
-/// because `<wchar.h>` already declares the real one.
+/// Which way they disagree is the target's, not Linux's. `wchar_t` is a
+/// signed 32-bit `int` on x86-64 Linux and on Darwin, and an *unsigned*
+/// 32-bit `int` on AArch64 Linux under both glibc and musl — measured with
+/// `WCHAR_MIN` and `(wchar_t)-1 < 0` on each. It is four bytes on all of
+/// them, so `u32` is the right Rust representation everywhere and stays; this
+/// alias only gives the generator a name to print. The generator excludes it
+/// from the output, because `<wchar.h>` already declares the real one.
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
 pub type WcharT = u32;
 
 /// C: `FILE *` — a stream the application owns.

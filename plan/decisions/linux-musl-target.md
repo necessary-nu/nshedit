@@ -27,7 +27,7 @@ alternatives (
 )
 consequences {
     accepted (
-        "The supported Linux matrix is x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl, both x86-64. Every other Linux architecture, data model, x32, and Android still fail at the nshedit-plat gate; musl on another architecture is a separate port with its own layout evidence."
+        "The supported Linux matrix is x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl, both x86-64. Every other Linux architecture, data model, x32, and Android still fail at the nshedit-plat gate; musl on another architecture is a separate port with its own layout evidence. Correction, 2026-09-03: the matrix is no longer both x86-64. [dec:libedit:linux-aarch64-target] added aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl on exactly the terms this sentence set — musl on another architecture was a separate port with its own layout evidence, and that evidence was produced."
         "Every Linux record nshedit-plat transcribes carries one compile-time assertion per C library, spelled separately. Measured on x86-64 with gcc 15 against glibc and musl-gcc against musl 1.2.5, the two agree exactly: struct passwd is 48 bytes at offsets 0/8/16/20/24/32/40, sigset_t is 128, struct sigaction is 152 at 0/8/136/144, struct termios is 60 with NCCS 32, and C char is signed. Agreement is the finding, not the premise: each assertion is evaluated when its own library is the target, so a divergence fails that build."
         "The checks that read expected values out of C headers read the headers of the library the target links — /usr/include/<arch>-linux-musl first for a musl target, /usr/include for the distributions that do not split it — so a musl test binary run on a glibc development machine cannot be answered by glibc's numbers. glibc files these names under bits/termios-*.h, bits/signum-*.h and bits/sigaction.h; musl keeps them in bits/termios.h, bits/signal.h and signal.h. Same names, same required values, different files."
         "rustix selects its linux_raw backend on both targets, so the syscall path is identical and the C library does not change which instruction reaches the kernel. The libc surface of the workspace stays the three extern blocks [dec:libedit:no-c-ffi] enumerates."
@@ -40,7 +40,7 @@ consequences {
     )
     deferred (
         "A musl host is required for the C ABI acceptance. Producing a dynamically linked musl cdylib from a glibc host needs a musl-targeting linker with its own libgcc, and the obvious Debian arrangement resolves -lc against glibc and yields an object that links and cannot load. Containers make a musl host cheap, so this stays a host requirement rather than a cross-link problem to solve."
-        "musl on architectures other than x86-64, and the other Linux architectures, x32, and Android, remain unsupported until separately specified and proven."
+        "musl on architectures other than x86-64, and the other Linux architectures, x32, and Android, remain unsupported until separately specified and proven. Correction, 2026-09-03: AArch64 has since been specified and proven, by [dec:libedit:linux-aarch64-target], for both C libraries. The rest of this sentence stands."
     )
 }
 edges {
@@ -98,3 +98,19 @@ supply `libgcc_s`; the naive arrangement resolves `-lc` against glibc and
 produces an object that links cleanly and cannot load on the system it was
 built for. A musl container is a smaller and more honest answer than a
 cross-linking recipe, and it is what `ci/musl-acceptance.sh` expects.
+
+## Correction (2026-09-03)
+
+This decision's matrix sentence and its second deferred consequence both said,
+correctly at the time, that the supported Linux targets were both x86-64 and
+that musl on another architecture remained a separate port. Both now carry a
+dated correction in place: [dec:libedit:linux-aarch64-target] produced that
+port's evidence for `aarch64-unknown-linux-gnu` and
+`aarch64-unknown-linux-musl` and added them to the matrix.
+
+Nothing else here is stale. The reasoning that rejected widening one `cfg` to
+carry two ABI claims is what the AArch64 work applied again, per
+`(target_arch, target_env)` pair rather than per `target_env`; the
+`crt-static` finding, the musl symbol inventory, the NSS note and
+`ci/musl-acceptance.sh`'s host requirement are all architecture-neutral, and
+that script needed no change to gate the AArch64 musl artifact.

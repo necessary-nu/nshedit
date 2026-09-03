@@ -53,8 +53,16 @@ compile_error!("nshedit-plat has no signal ABI transcription for this target");
 /// POSIX names signals; it does not fix their numbers, and the libc that
 /// would define them is not what supplies constants here. Five of the seven
 /// libedit traps agree everywhere in scope; only `SIGCONT` and `SIGTSTP`
-/// differ between GNU x86-64 Linux and Darwin. Other Linux targets are
-/// rejected at the crate boundary rather than inheriting these numbers.
+/// differ between Linux and Darwin. Signal numbers are an architecture's
+/// choice on Linux, not Linux's: `asm/signal.h` renumbers them on Alpha,
+/// MIPS, PA-RISC and SPARC — MIPS answers `SIGTSTP` 24 and `SIGCONT` 25, and
+/// PA-RISC 25 and 26 — while AArch64's carries nothing but `SA_RESTORER` and
+/// the stack sizes before including `asm-generic/signal.h`, which is where
+/// x86-64's numbers come from too. All four supported Linux targets therefore
+/// take the generic numbering, and the tests below re-read that out of each
+/// target's own headers rather than trusting this paragraph. Other Linux
+/// targets are rejected at the crate boundary rather than inheriting these
+/// numbers.
 mod signo {
     pub const SIGHUP: i32 = 1;
     pub const SIGINT: i32 = 2;
@@ -323,12 +331,79 @@ const _: () = {
 /// `offsetof` 0, 8, 136, 144. The assertion is evaluated whenever musl is the
 /// target, so the coincidence has to keep holding for this build to succeed.
 // [spec:nshedit:req:platform.per-os-layouts]
-// [spec:nshedit:req:platform.linux-libc-matrix]
+// [spec:nshedit:req:platform.linux-libc-matrix+1]
 #[cfg(all(
     target_os = "linux",
     target_arch = "x86_64",
     target_vendor = "unknown",
     target_env = "musl",
+    target_pointer_width = "64",
+))]
+const _: () = {
+    use core::mem::{align_of, offset_of, size_of};
+
+    assert!(size_of::<SigSet>() == 128);
+    assert!(size_of::<SigAction>() == 8 + 128 + 8 + 8);
+    assert!(align_of::<SigAction>() == align_of::<usize>());
+    assert!(offset_of!(SigAction, handler) == 0);
+    assert!(offset_of!(SigAction, mask) == 8);
+    assert!(offset_of!(SigAction, flags) == 136);
+    assert!(offset_of!(SigAction, restorer) == 144);
+};
+
+/// The AArch64 glibc transcription, checked against its `<signal.h>`.
+///
+/// This is the record where a widened `target_arch` would have been a real
+/// hazard rather than a stylistic one. The *kernel's* `struct sigaction`
+/// orders its members handler, flags, restorer, mask; the order below is the
+/// *C library's* userspace record, and which of the two a given architecture's
+/// libc presents is an architecture-by-architecture fact — glibc's MIPS
+/// `bits/sigaction.h` leads with `sa_flags`, and several ports have no
+/// `sa_restorer` member at all. Inheriting x86-64's offsets on a port that
+/// disagreed would write `sa_flags` over the first word of `sa_mask` and
+/// leave the restorer pointer holding flag bits, inside a signal handler.
+///
+/// So it is measured. On an `aarch64` host under `gcc 14.4.0` against
+/// `glibc 2.41`: `sizeof(sigset_t)` 128, `sizeof(struct sigaction)` 152, and
+/// `offsetof` 0, 8, 136, 144 for handler, mask, flags, restorer — AArch64
+/// takes glibc's generic `bits/sigaction.h`, which is the x86-64 order.
+// [spec:nshedit:req:platform.per-os-layouts]
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "aarch64",
+    target_vendor = "unknown",
+    target_env = "gnu",
+    target_endian = "little",
+    target_pointer_width = "64",
+))]
+const _: () = {
+    use core::mem::{align_of, offset_of, size_of};
+
+    assert!(size_of::<SigSet>() == 128);
+    assert!(size_of::<SigAction>() == 8 + 128 + 8 + 8);
+    assert!(align_of::<SigAction>() == align_of::<usize>());
+    assert!(offset_of!(SigAction, handler) == 0);
+    assert!(offset_of!(SigAction, mask) == 8);
+    assert!(offset_of!(SigAction, flags) == 136);
+    assert!(offset_of!(SigAction, restorer) == 144);
+};
+
+/// The AArch64 musl transcription, checked against its `<signal.h>`.
+///
+/// musl states one `struct sigaction` for every architecture, in the order
+/// the block above spells, and its `sigset_t` is 128 bytes wherever `long` is
+/// eight. Measured on an `aarch64` host under Alpine's `gcc 14.2.0` against
+/// `musl 1.2.5`: `sizeof(sigset_t)` 128, `sizeof(struct sigaction)` 152, and
+/// `offsetof` 0, 8, 136, 144.
+// [spec:nshedit:req:platform.per-os-layouts]
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "aarch64",
+    target_vendor = "unknown",
+    target_env = "musl",
+    target_endian = "little",
     target_pointer_width = "64",
 ))]
 const _: () = {
@@ -672,7 +747,7 @@ mod tests {
     /// ones POSIX declines to fix. `SIGCONT` and `SIGTSTP` are the pair that
     /// actually differ across the platforms in scope, and getting either
     /// wrong would trap a signal the editor was never asked to handle.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn the_signal_numbers_are_the_ones_the_headers_define() {
@@ -724,7 +799,7 @@ mod tests {
     /// and `sa_restorer` are both 8-aligned words and swapping them keeps the
     /// size — and a reorder is the mistake that makes the libc install a
     /// handler address it read out of `sa_mask`.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn the_struct_sigaction_layout_is_the_one_gcc_lays_out() {

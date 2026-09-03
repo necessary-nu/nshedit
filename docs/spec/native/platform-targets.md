@@ -1,11 +1,13 @@
 # Supported platforms and their ABIs
 
 `plan/decisions/platform-targets.md` makes macOS a supported target and names
-the supported Linux targets: `x86_64-unknown-linux-gnu` and
-`x86_64-unknown-linux-musl`. Linux support is not inferred from
-`target_os = "linux"`: another architecture, C library, data model, or Android
-requires its own transcriptions and acceptance evidence, and the two supported
-ones state their layouts separately rather than one inheriting the other's.
+the supported Linux targets: `x86_64-unknown-linux-gnu`,
+`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu` and
+`aarch64-unknown-linux-musl`. Linux support is not inferred from
+`target_os = "linux"`: another architecture, byte order, C library, data
+model, or Android requires its own transcriptions and acceptance evidence, and
+the four supported ones state their layouts separately rather than any of them
+inheriting another's.
 These rules state what "supported" obliges the workspace to spell, assert,
 and gate. Behavioural semantics stay in the `libedit` corpus; this corpus
 states which platform's numbers those semantics are read against.
@@ -35,20 +37,38 @@ states which platform's numbers those semantics are read against.
 > to another system's bit; the compatibility `setty` vocabulary MUST follow
 > that table rather than a fixed list.
 
-## The supported Linux C libraries
+## The supported Linux architectures and C libraries
 
-> [spec:nshedit:req:platform.linux-libc-matrix]
-> The supported Linux targets are exactly `x86_64-unknown-linux-gnu` and
-> `x86_64-unknown-linux-musl`; every other Linux architecture, data model, C
-> library, and Android MUST fail to compile rather than inherit either one's
-> numbers. Each record layout and constant `nshedit-plat` transcribes for
-> Linux MUST carry a compile-time assertion that the compiler evaluates under
-> each of the two, spelled separately for each: where the two libraries agree,
-> that agreement is a measurement the build re-checks and MUST NOT become one
-> assertion widened to cover both. A check that reads an expected value out of
-> the C library's headers MUST read the headers of the library the *target*
-> links, not the one the running host happens to use, so that a musl build
-> tested on a glibc machine cannot be answered by glibc's numbers.
+> [spec:nshedit:req:platform.linux-libc-matrix+1]
+> The supported Linux targets are exactly `x86_64-unknown-linux-gnu`,
+> `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu` and
+> `aarch64-unknown-linux-musl`; every other Linux architecture, byte order,
+> data model, C library, and Android MUST fail to compile rather than inherit
+> any of their numbers. Each record layout and constant `nshedit-plat`
+> transcribes for Linux MUST carry a compile-time assertion that the compiler
+> evaluates under each supported architecture-and-C-library pair, spelled
+> separately for each: where the pairs agree, that agreement is a measurement
+> the build re-checks and MUST NOT become one assertion widened to cover
+> several. A check that reads an expected value out of the C library's headers
+> MUST read the headers of the architecture and library the *target* names,
+> not the ones the running host happens to use, so that a cross build executed
+> on the development machine cannot be answered by the host's numbers.
+
+> [spec:nshedit:req:platform.linux-aarch64-layouts]
+> The AArch64 Linux targets MUST carry transcription evidence of their own and
+> MUST NOT inherit an x86-64 one. A layout is a claim about a specific
+> processor ABI as well as a specific C library: `struct sigaction`'s member
+> order is the C library's choice per architecture, not Linux's, and the
+> signal numbers are the architecture's choice, so an AArch64 build that
+> evaluated an x86-64 assertion would prove nothing about the record its
+> `sigaction` call actually writes.
+>
+> No property of the x86-64 psABI may be assumed to hold on AArch64. In
+> particular C `char` is unsigned on AArch64 and signed on x86-64, and
+> `wchar_t` is likewise unsigned there and signed on x86-64. Every C character
+> the workspace exchanges MUST therefore be spelled `core::ffi::c_char` or
+> `wchar_t`'s own alias rather than a fixed `i8`/`u8`/`i32`, and no code MUST
+> depend on either type's signedness for its meaning.
 
 > [spec:nshedit:req:abi.musl-drop-in]
 > On musl the C compatibility product is the same ELF arrangement as on
@@ -103,6 +123,21 @@ states which platform's numbers those semantics are read against.
 > it produces execute on the development host and the musl-gated header
 > checks are performed rather than only compiled. Work performed on glibc
 > MUST NOT be able to break the musl build without that check failing.
+
+> [spec:nshedit:req:workspace.aarch64-cross-check]
+> The workspace MUST compile for `aarch64-unknown-linux-gnu` and
+> `aarch64-unknown-linux-musl` from an x86-64 development machine, and that
+> compilation MUST be reachable as one recorded command rather than
+> reconstructed by hand. The check MUST build every crate and every test
+> target, so that the AArch64-gated layout assertions are evaluated by the
+> compiler rather than merely written down. Work performed on x86-64 MUST NOT
+> be able to break either AArch64 build without that check failing.
+>
+> Unlike the musl cross-check this one MUST NOT report a test run it did not
+> perform. An AArch64 binary does not execute on an x86-64 host, so the checks
+> that read expected values out of AArch64 headers are performed on an AArch64
+> host or under an AArch64 root, and the recorded command MUST say so rather
+> than leave a reader to infer that compiling was executing.
 
 > [spec:nshedit:req:workspace.darwin-cross-check]
 > The workspace MUST compile for the supported Darwin targets from a Linux

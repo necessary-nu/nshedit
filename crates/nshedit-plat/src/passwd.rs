@@ -124,12 +124,77 @@ const _: () = {
 /// whenever musl is the target, so a future divergence fails this build
 /// instead of misreading a home directory.
 // [spec:nshedit:req:platform.per-os-layouts]
-// [spec:nshedit:req:platform.linux-libc-matrix]
+// [spec:nshedit:req:platform.linux-libc-matrix+1]
 #[cfg(all(
     target_os = "linux",
     target_arch = "x86_64",
     target_vendor = "unknown",
     target_env = "musl",
+    target_pointer_width = "64",
+))]
+const _: () = {
+    use core::mem::{align_of, offset_of, size_of};
+
+    assert!(size_of::<Passwd>() == 48);
+    assert!(align_of::<Passwd>() == 8);
+    assert!(offset_of!(Passwd, pw_name) == 0);
+    assert!(offset_of!(Passwd, _password) == 8);
+    assert!(offset_of!(Passwd, _uid) == 16);
+    assert!(offset_of!(Passwd, _gid) == 20);
+    assert!(offset_of!(Passwd, _gecos) == 24);
+    assert!(offset_of!(Passwd, pw_dir) == 32);
+    assert!(offset_of!(Passwd, _shell) == 40);
+};
+
+/// The same check for AArch64 glibc's `<pwd.h>`.
+///
+/// A third supported Linux ABI is a third claim and not one a widened
+/// `target_arch` may inherit. `struct passwd` is seven pointers and two
+/// 32-bit ids, and the AArch64 psABI gives pointers and `int` the alignments
+/// the x86-64 one does, so it lays out the record above. Measured on an
+/// `aarch64` host under `gcc 14.4.0` against `glibc 2.41`: `sizeof` 48,
+/// `alignof` 8, and `offsetof` 0, 8, 16, 20, 24, 32, 40. Agreement is the
+/// finding rather than the premise — the compiler evaluates this block
+/// whenever AArch64 glibc is the target, so a divergence fails that build.
+// [spec:nshedit:req:platform.per-os-layouts]
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "aarch64",
+    target_vendor = "unknown",
+    target_env = "gnu",
+    target_endian = "little",
+    target_pointer_width = "64",
+))]
+const _: () = {
+    use core::mem::{align_of, offset_of, size_of};
+
+    assert!(size_of::<Passwd>() == 48);
+    assert!(align_of::<Passwd>() == 8);
+    assert!(offset_of!(Passwd, pw_name) == 0);
+    assert!(offset_of!(Passwd, _password) == 8);
+    assert!(offset_of!(Passwd, _uid) == 16);
+    assert!(offset_of!(Passwd, _gid) == 20);
+    assert!(offset_of!(Passwd, _gecos) == 24);
+    assert!(offset_of!(Passwd, pw_dir) == 32);
+    assert!(offset_of!(Passwd, _shell) == 40);
+};
+
+/// The same check for AArch64 musl's `<pwd.h>`.
+///
+/// The fourth supported Linux ABI, spelled for itself: musl declares the
+/// POSIX members in the POSIX order on every architecture it targets, and on
+/// AArch64 that produces the same record the other three do. Measured on an
+/// `aarch64` host under Alpine's `gcc 14.2.0` against `musl 1.2.5`: `sizeof`
+/// 48, `alignof` 8, and `offsetof` 0, 8, 16, 20, 24, 32, 40.
+// [spec:nshedit:req:platform.per-os-layouts]
+// [spec:nshedit:req:platform.linux-aarch64-layouts]
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "aarch64",
+    target_vendor = "unknown",
+    target_env = "musl",
+    target_endian = "little",
     target_pointer_width = "64",
 ))]
 const _: () = {
@@ -388,7 +453,7 @@ mod tests {
     /// kernel's `asm-generic/errno-base.h` under glibc, and musl's own
     /// `bits/errno.h`, which is where musl states its `errno` values and does
     /// not require the kernel headers to be installed.
-    // [spec:nshedit:req:platform.linux-libc-matrix/test]
+    // [spec:nshedit:req:platform.linux-libc-matrix+1/test]
     #[test]
     fn nonzero_results_remain_platform_errors() {
         #[cfg(any(target_os = "linux", target_os = "android"))]

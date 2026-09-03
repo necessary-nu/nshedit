@@ -741,4 +741,11 @@ impl_evidence (
     ), rule_versions_seen (
         {id platform.windows-console, version 0}
     )}
+    {id aarch64-support, covered_rules (
+        platform.linux-aarch64-layouts
+        workspace.aarch64-cross-check
+    ), covered_claims (
+        {impl_name native-impl, rule platform.linux-aarch64-layouts}
+        {impl_name native-impl, rule workspace.aarch64-cross-check}
+    )}
 )

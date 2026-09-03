@@ -1,6 +1,6 @@
 ---
 id [dec:libedit:platform-targets]
-epitome "Linux support is an enumerated x86-64 matrix — glibc, and musl since [dec:libedit:linux-musl-target]; macOS supports Intel and Apple silicon, and Windows supports the native Rust surface only."
+epitome "Linux support is an enumerated matrix of architecture and C library — x86-64 glibc, musl since [dec:libedit:linux-musl-target], and both on AArch64 since [dec:libedit:linux-aarch64-target]; macOS supports Intel and Apple silicon, and Windows supports the native Rust surface only."
 state @decided
 category @executive
 scope {
@@ -27,7 +27,7 @@ alternatives (
 )
 consequences {
     accepted (
-        "The supported Linux matrix is enumerated rather than inferred, and every entry carries its own acceptance evidence. It contained exactly x86_64-unknown-linux-gnu when this was decided — its x86-64 glibc passwd and sigaction layouts, signed C char, ELF cdylib, exports, installer, loader, and unchanged C consumer are all exercised on the target that ships them — and [dec:libedit:linux-musl-target] later added x86_64-unknown-linux-musl on the same terms."
+        "The supported Linux matrix is enumerated rather than inferred, and every entry carries its own acceptance evidence. It contained exactly x86_64-unknown-linux-gnu when this was decided — its x86-64 glibc passwd and sigaction layouts, signed C char, ELF cdylib, exports, installer, loader, and unchanged C consumer are all exercised on the target that ships them — and [dec:libedit:linux-musl-target] later added x86_64-unknown-linux-musl, and [dec:libedit:linux-aarch64-target] aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl, on the same terms."
         "nshedit-plat rejects every other Linux ABI and Android at compile time. A new Linux triple is a platform port with its own transcriptions and acceptance evidence, not another value added to a broad cfg arm."
         "nshedit-plat grows true Darwin arms: passwd and sigaction/sigset layouts, spelled from the stable Darwin ABI and self-checked with target-gated layout assertions."
         "nshedit-abi grows the Darwin stdio data symbols (__stdinp/__stdoutp/__stderrp) and a Mach-O export/install-name story; the ELF shape gates gain Mach-O counterparts."
@@ -39,7 +39,7 @@ consequences {
     )
     deferred (
         "Legacy Windows consoles without VT processing and a Windows C ABI remain outside the supported target."
-        "Other Linux architectures, x32, and Android remain unsupported until separately specified and proven. musl was deferred here on the same terms and has since been specified and proven, by [dec:libedit:linux-musl-target]."
+        "Other Linux architectures, x32, and Android remain unsupported until separately specified and proven. musl was deferred here on the same terms and has since been specified and proven, by [dec:libedit:linux-musl-target]; AArch64 likewise, by [dec:libedit:linux-aarch64-target], which also excludes aarch64_be and the AArch64 ILP32 ABI by naming target_endian and target_pointer_width in the gate."
     )
 }
 edges {
@@ -75,6 +75,15 @@ The rejected cases fail for different reasons: armv7 has different pointer-
 sized record layouts, and s390x exposes assumptions that C `char` is signed.
 Those are separate ports if they ever become valuable. Until then the build
 rejects them before an x86-64 transcription can masquerade as their ABI.
+
+**Correction (2026-09-03).** AArch64 is no longer a rejected case;
+[dec:libedit:linux-aarch64-target] produced its evidence for both C libraries.
+It also settles the `char` half of the sentence above, which was a prediction
+rather than a measurement: AArch64's `char` is unsigned, exactly as s390x's
+is, and the workspace turned out to hold no assumption that it is signed —
+every C character crossing the boundary is already `core::ffi::c_char` or
+`u32`, and `cargo check` for both AArch64 targets is clean. The prediction was
+right that the question exists and wrong that it was an obstacle.
 
 **Correction.** This section originally also listed
 `x86_64-unknown-linux-musl`, on the grounds that it "drops the `cdylib`

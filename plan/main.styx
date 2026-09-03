@@ -4491,7 +4491,7 @@ children (
                 id musl-platform
                 title "Spell nshedit-plat's Linux layouts once per C library"
                 implements {
-                    native-impl ([spec:nshedit:req:platform.linux-libc-matrix])
+                    native-impl ([spec:nshedit:req:platform.linux-libc-matrix+1])
                 }
                 log (
                     {
@@ -4567,6 +4567,31 @@ children (
                 author "brendan@necessary.nu"
                 kind @status
                 text "Doing → Done (nplan complete)"
+            }
+        )
+    }
+
+    {
+        id aarch64-support
+        title "Prove the workspace on AArch64"
+        kind @feat
+        implements {
+            native-impl ([spec:nshedit:req:platform.linux-aarch64-layouts] [spec:nshedit:req:workspace.aarch64-cross-check])
+        }
+        deps (musl-support)
+        log (
+            {
+                at 2026-09-03T16:31:18.858217168Z
+                author "brendan@necessary.nu"
+                kind @status
+                text "Todo → Doing (nplan start)"
+            }
+
+            {
+                at 2026-09-03T16:50:41.122455059Z
+                author "brendan@necessary.nu"
+                kind @note
+                text "MEASURED, NOT RECALLED. Every number below came off an aarch64 machine on 2026-09-03, from a probe compiled against that platform's own headers. The probe was validated first by reproducing the recorded x86-64 numbers exactly under gcc 14.2.0/glibc 2.41 and musl-gcc/musl 1.2.5 on this host.\n\nHosts: aarch64 under docker --platform linux/arm64 with qemu-aarch64 binfmt. glibc leg gcc:14 image, gcc 14.4.0, Debian GLIBC 2.41-12+deb13u3. musl leg alpine:3.21 arm64, gcc 14.2.0 (Alpine), musl 1.2.5-r11.\n\nResult: of every value the crate transcribes, exactly ONE differs between x86-64 and aarch64, and it differs identically under both C libraries.\n\n  struct passwd    sizeof 48, align 8, offsets 0/8/16/20/24/32/40   same\n  sigset_t         sizeof 128, align 8                              same\n  struct sigaction sizeof 152, align 8, offsets 0/8/136/144         same\n                   (handler, sa_mask, sa_flags, sa_restorer)\n  struct termios   sizeof 60, NCCS 32, offsets 0/4/8/12/17,\n                   tcflag_t 4, cc_t 1, speed_t 4                    same\n  signals          HUP 1 INT 2 QUIT 3 PIPE 13 ALRM 14 TERM 15\n                   CONT 18 TSTP 20 TTIN 21 TTOU 22 WINCH 28         same\n  SA_ONSTACK 0x08000000, SA_RESTART 0x10000000,\n  SIG_BLOCK 0, SIG_UNBLOCK 1, SIG_SETMASK 2                         same\n  V* subscripts, all four flag words, every baud code,\n  TCSANOW/DRAIN/FLUSH, _POSIX_VDISABLE                              same\n  C char           CHAR_MIN -128 on x86-64, 0 on aarch64          DIFFERS\n  wchar_t          signed int on x86-64, unsigned int on aarch64  DIFFERS\n                   (4 bytes on both; measured with WCHAR_MIN)\n\nThe char finding is why core::ffi::c_char is u8 on the new pair. Nothing needed changing — cargo check --workspace --all-targets is clean for both new targets — but the claim in nshedit-abi's cdecl that wchar_t is \"signed on every other target this library builds for\" was false and is corrected.\n\nWHY THE ARMS ARE WRITTEN FOUR TIMES, PROVEN RATHER THAN ASSERTED. Poisoning offsetof(SigAction, flags) 136 -> 137 in the aarch64-gnu block fails only cargo check --target aarch64-unknown-linux-gnu; aarch64-unknown-linux-musl and x86_64-unknown-linux-gnu still compile. Poisoning sizeof(SigSet) in the aarch64-musl block fails only that target. Both were done and both were reverted. A widened cfg cannot have that property.\n\nThe hazard is real and not stylistic. The kernel's struct sigaction orders handler, flags, restorer, mask; what this crate transcribes is the C library's userspace record, which is chosen per architecture. Read out of Debian's own cross headers on this machine: /usr/include/mips-linux-gnu/asm/signal.h says SIGTSTP 24 SIGCONT 25, hppa says 25 and 26, alpha and sparc64 say 18 and 19, against x86-64's 20 and 18. aarch64's asm/signal.h defines nothing but SA_RESTORER and the stack sizes before including asm-generic/signal.h, which is where x86-64's numbers come from too.\n\nQEMU IS NOT AN ACCEPTANCE HOST — measured. Cross-linked the aarch64-musl test binary with rust-lld and ran it in an arm64 alpine container: 35 of nshedit-plat's 36 tests pass, including every header-derived one, against aarch64 musl's own /usr/include. The 36th, the_kernel_reads_back_exactly_the_bits_the_sigset_holds, fails because the mask reads back without signal 64. That is qemu, not aarch64: the IDENTICAL x86_64-unknown-linux-musl test binary passes natively on this machine and fails under qemu-x86_64 with byte-identical values (left [134217729,...], right [9223372036988993537,...]). qemu-user reserves SIGRTMAX. So the CI arm is ubuntu-24.04-arm, which is GA and free on public repos, and nshedit is public.\n\nFOUND AND FIXED, NOT PART OF THE TASK: plan/decisions/platform-layer.md still said \"The Linux system ABI is exactly x86_64-unknown-linux-gnu\" in both its consequences and its rationale. That went stale when musl landed in 2026-08 and was never corrected. Both now carry a dated correction naming all four triples."
             }
         )
     }

@@ -9,9 +9,11 @@ host=$(rustc -vV | sed -n 's/^host: //p')
 target=${NSHEDIT_TARGET:-$host}
 case $target in
     x86_64-unknown-linux-gnu | x86_64-unknown-linux-musl) ;;
+    aarch64-unknown-linux-gnu | aarch64-unknown-linux-musl) ;;
     *)
-        die "the supported Linux targets are x86_64-unknown-linux-gnu and \
-x86_64-unknown-linux-musl, not ${target:-unknown}"
+        die "the supported Linux targets are x86_64-unknown-linux-gnu, \
+x86_64-unknown-linux-musl, aarch64-unknown-linux-gnu and \
+aarch64-unknown-linux-musl, not ${target:-unknown}"
         ;;
 esac
 

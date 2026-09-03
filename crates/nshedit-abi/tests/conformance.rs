@@ -9,8 +9,8 @@
 //!
 //! Every stage below inspects the shipped `cdylib`, and rustc emits no
 //! `cdylib` at all for a target whose `crt-static` feature is on — it drops
-//! the crate type with a warning, which is the default arrangement for
-//! `x86_64-unknown-linux-musl`. There is then no artifact to gate, so these
+//! the crate type with a warning, which is the default arrangement for the
+//! musl targets. There is then no artifact to gate, so these
 //! tests state their precondition in a `cfg` rather than failing on an
 //! absence that is a build configuration and not a defect. The musl C ABI is
 //! built with `crt-static` off and gated by `ci/musl-acceptance.sh`, which
